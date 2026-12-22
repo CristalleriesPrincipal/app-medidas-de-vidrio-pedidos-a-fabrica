@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Medidas de vidrio</title>
+<meta name="claude:search" content="App de obra para tomar medidas de huecos de vidrio, aplicar el descuento de cada perfil y obtener la medida de corte. Agrupa las medidas en pedidos por cliente u obra, guarda fotos de cada hueco, calcula piezas y metros cuadrados y genera el texto del pedido para copiar o un PDF para enviar a fábrica. Muestra un dibujo del vidrio con hueco y medida final, en blanco con acentos azul vidrio.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1415);--ink:light-dark(#121514,#e9efee);--mute:light-dark(#5d6665,#9aa8a6);--line:light-dark(#d8dcda,#2a3434);--panel:light-dark(#eef4f4,#172021);--glass:light-dark(#2b8a97,#5fc3cf);--glassbg:light-dark(#cfe9ec,#1d3e43);--acc:light-dark(#e4002b,#ff4d6a);--frame:light-dark(#8f9796,#7b8786)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{border-bottom:1px solid var(--line)}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+h2{font-size:22px;margin:0 0 12px;font-weight:800}
+.sub{color:var(--mute);margin:4px 0 0}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+input,select,textarea{font:inherit;font-size:16px;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid var(--glass);outline-offset:1px}
+button{font:inherit;font-weight:700;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}
+button.sm{min-height:36px;padding:4px 10px;font-size:14px}
+button.del{border-color:transparent;color:var(--acc)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.g{display:grid;gap:12px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+main .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+@media(max-width:820px){main .wrap{grid-template-columns:minmax(0,1fr)}}
+.big input{font-size:24px;font-weight:700;min-height:56px}
+#draw{width:100%;height:auto;display:block;background:var(--panel);border-radius:12px}
+.cut{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin:12px 0}
+.cut b{font-size:clamp(30px,6vw,44px);line-height:1;font-weight:800;color:var(--glass)}
+.cut span{color:var(--mute)}
+.pill{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;background:var(--panel);color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:500;border-bottom:1px solid var(--line);padding:6px 6px}
+td{border-bottom:1px solid var(--line);padding:8px 6px;vertical-align:top}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sel td{background:var(--panel)}
+tbody tr{cursor:pointer}
+.tot{display:flex;gap:24px;flex-wrap:wrap;margin:14px 0}
+.tot div b{display:block;font-size:30px;font-weight:800;line-height:1.1}
+.tot div span{font-size:14px;color:var(--mute)}
+pre{white-space:pre-wrap;background:var(--panel);padding:14px;border-radius:10px;font:14px/1.5 ui-monospace,Menlo,monospace;margin:8px 0}
+.note{font-size:13px;color:var(--mute)}
+.st{font-size:14px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;gap:12px;align-items:center;z-index:9}
+.toast button{min-height:32px;padding:2px 10px;border-color:var(--bg);background:transparent;color:var(--bg)}
+section.cfg{background:var(--panel)}
+.dl{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:8px}
+.ph{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ph figure{margin:0;position:relative;width:76px;height:76px}
+.ph img,.th img{width:100%;height:100%;object-fit:cover;border-radius:8px;cursor:zoom-in;background:var(--panel)}
+.ph .x{position:absolute;top:-8px;right:-8px;min-height:30px;width:30px;padding:0;border-radius:99px;background:var(--ink);color:var(--bg);font-size:18px;line-height:1}
+.ph .up{display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--mute);border:1px dashed var(--line);border-radius:8px}
+.th{display:flex;flex-wrap:wrap;gap:4px}.th img{width:40px;height:40px;border-radius:6px}
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
+.lb[hidden]{display:none}.lb img{max-width:100%;max-height:88%;border-radius:8px}
+.lb button{position:absolute;top:16px;right:16px;color:#fff;border-color:#fff;background:transparent}
+.empty{padding:24px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:10px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}.stack tr{border-bottom:1px solid var(--line)}.g3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){#draw rect{transition:all .2s}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <div>
+   <h1>Medidas de vidrio</h1>
+   <p class="sub">Mide el hueco, aplica el descuento del perfil y envía el pedido a fábrica. <span id="mode" class="pill">Conectando…</span></p>
+  </div>
+  <div class="row">
+   <div style="min-width:220px;flex:1"><label for="pSel">Pedido</label><select id="pSel"></select></div>
+   <button id="pNew" class="pri">Nuevo pedido</button>
+  </div>
+ </div>
+</header>
+
+<main class="band">
+ <div class="wrap">
+  <div>
+   <div class="g g3" style="margin-bottom:12px">
+    <div><label for="pCli">Cliente / obra</label><input id="pCli" autocomplete="off"></div>
+    <div><label for="pOp">Operario</label><input id="pOp" autocomplete="off"></div>
+    <div><label for="pFec">Fecha</label><input id="pFec" type="date"></div>
+   </div>
+   <h2 id="fTitle">Nueva medida</h2>
+   <form id="f" class="g">
+    <div class="g g2">
+     <div><label for="fUb">Ubicación</label><input id="fUb" placeholder="Ej. Cocina, fijo izq." autocomplete="off"></div>
+     <div><label for="fVid">Vidrio</label><select id="fVid"></select></div>
+    </div>
+    <div><label for="fDes">Perfil / descuento</label><select id="fDes"></select></div>
+    <div class="g g3 big">
+     <div><label for="fAn">Ancho hueco (mm)</label><input id="fAn" type="number" inputmode="numeric" min="0"></div>
+     <div><label for="fAl">Alto hueco (mm)</label><input id="fAl" type="number" inputmode="numeric" min="0"></div>
+     <div><label for="fCa">Cantidad</label><input id="fCa" type="number" inputmode="numeric" min="1" value="1"></div>
+    </div>
+    <div><label>Fotos del hueco</label><div class="ph" id="fPh"></div>
+     <div class="row" style="margin-top:8px"><button type="button" id="fPhB" class="sm" hidden>Añadir foto</button><span id="fPhN" class="note"></span></div>
+     <input type="file" id="fFile" accept="image/*" multiple hidden></div>
+    <div class="cut" aria-live="polite"><b id="cutT">—</b><span id="cutS">Medida de corte (ancho × alto)</span></div>
+    <div class="row"><button class="pri" id="fOk" type="submit">Añadir al pedido</button><button type="button" id="fCancel" hidden>Cancelar edición</button></div>
+   </form>
+   <svg id="draw" viewBox="0 0 400 300" role="img" aria-label="Dibujo del hueco y del vidrio cortado" style="margin-top:20px"></svg>
+  </div>
+
+  <div>
+   <h2>Medidas del pedido</h2>
+   <div id="list"></div>
+   <div class="tot" id="tot"></div>
+   <h2 style="margin-top:24px">Texto para fábrica</h2>
+   <div class="row"><button id="copy" class="pri">Copiar pedido</button><button id="pdf" class="pri" hidden>Descargar PDF</button><button id="sent">Marcar como enviado</button><button id="pDel" class="del">Borrar pedido</button></div>
+   <pre id="txt"></pre>
+   <p class="note">Pega el texto en WhatsApp o en el correo, o descarga el PDF para adjuntarlo. Las medidas de corte ya llevan el descuento aplicado.</p>
+  </div>
+ </div>
+</main>
+
+<section class="band cfg">
+ <div class="wrap">
+  <h2>Descuentos por perfil</h2>
+  <p class="note">Milímetros que se restan al ancho y al alto del hueco (15 mm = 1,5 cm). Junquillo desmontable: se resta lo que mide el perfil. Perfil U fijo: 1,7 cm con el de 1,5 y 2,2 cm con el de 2.</p>
+  <div class="dl note"><span>Perfil</span><span>− ancho (mm)</span><span>− alto (mm)</span><span></span></div>
+  <div id="dList"></div>
+  <div class="row" style="margin-top:8px"><button id="dAdd" class="sm">Añadir perfil</button></div>
+  <h2 style="margin-top:28px">Tipos de vidrio</h2>
+  <p class="note">Uno por línea.</p>
+  <textarea id="vList" rows="6"></textarea>
+  <div class="row" style="margin-top:8px"><button id="cfgSave" class="pri">Guardar ajustes</button><span id="cfgSt" class="st"></span></div>
+ </div>
+</section>
+
+<div class="lb" id="lb" hidden><img id="lbImg" alt="Foto del hueco"><button id="lbX">Cerrar</button></div>
+<div class="toast" id="toast"><span id="toastT"></span><button id="toastB" hidden>Deshacer</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const DEF={
+ descuentos:[
+  {n:'Junquillo desmontable 1,5 cm',a:15,h:15},
+  {n:'Junquillo desmontable 2 cm',a:20,h:20},
+  {n:'Perfil U fijo 1,5 cm',a:17,h:17},
+  {n:'Perfil U fijo 2 cm',a:22,h:22},
+  {n:'Sin descuento (medida exacta)',a:0,h:0}
+ ],
+
+ vidrios:['Monolítico 4 mm','Monolítico 6 mm','Laminar 3+3','Laminar 4+4','Cámara 4/12/4','Cámara 4/16/3+3 bajo emisivo','Templado 8 mm','Espejo 4 mm']
+};
+let cfg=JSON.parse(JSON.stringify(DEF));
+let pedidos=[], cur=null, editId=null, lastDel=null, store=null;
+
+/* ---------- almacenamiento: compartido (db) o local ---------- */
+const local={
+ kind:'local',
+ read(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},
+ write(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},
+ watchPedidos(cb){cb(this.read('mv_pedidos',[]))},
+ savePedido(p){const a=this.read('mv_pedidos',[]).filter(x=>x.id!==p.id);a.push(p);this.write('mv_pedidos',a);return Promise.resolve()},
+ delPedido(id){this.write('mv_pedidos',this.read('mv_pedidos',[]).filter(x=>x.id!==id));return Promise.resolve()},
+ watchCfg(cb){const c=this.read('mv_cfg',null);if(c)cb(c)},
+ saveCfg(c){this.write('mv_cfg',c);return Promise.resolve()}
+};
+function shared(db){return{
+ kind:'shared',
+ watchPedidos(cb){db.collection('pedidos').onSnapshot(s=>cb(s.docs.map(d=>d.data())),e=>toast('Error al leer pedidos'))},
+ savePedido(p){return db.doc('pedidos/'+p.id).set(p)},
+ delPedido(id){return db.doc('pedidos/'+id).delete()},
+ watchCfg(cb){db.doc('config/ajustes').onSnapshot(s=>{if(s.exists)cb(s.data())})},
+ saveCfg(c){return db.doc('config/ajustes').set(c)}
+}}
+
+/* ---------- utilidades ---------- */
+function toast(t,undo){$('toastT').textContent=t;$('toastB').hidden=!undo;$('toast').style.display='flex';clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').style.display='none',undo?6000:2500)}
+const cutOf=l=>({a:Math.max(0,l.ancho-l.dA),h:Math.max(0,l.alto-l.dH)});
+const m2=l=>{const c=cutOf(l);return c.a*c.h/1e6*l.cant};
+const fmt=n=>n.toLocaleString('es-ES',{maximumFractionDigits:2});
+function persist(){if(!cur)return;cur.upd=Date.now();store.savePedido(cur).catch(()=>toast('No se pudo guardar'))}
+
+/* ---------- render ---------- */
+function renderSel(){
+ const s=[...pedidos].sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||b.upd-a.upd);
+ $('pSel').innerHTML=s.length?s.map(p=>`<option value="${esc(p.id)}">${esc(p.cliente||'Sin nombre')} · ${esc(p.fecha)}${p.enviado?' · enviado':''}</option>`).join(''):'<option>Sin pedidos</option>';
+ if(cur)$('pSel').value=cur.id;
+}
+function renderHead(){
+ const on=!!cur;['pCli','pOp','pFec','fOk','copy','sent','pDel'].forEach(i=>$(i).disabled=!on);
+ if(!cur)return;
+ for(const [i,k] of [['pCli','cliente'],['pOp','operario'],['pFec','fecha']])if(document.activeElement!==$(i))$(i).value=cur[k]||'';
+ $('sent').textContent=cur.enviado?'Marcar como pendiente':'Marcar como enviado';
+}
+function renderOpts(){
+ const v=$('fVid').value,d=$('fDes').value;
+ $('fVid').innerHTML=cfg.vidrios.map(x=>`<option>${esc(x)}</option>`).join('');
+ $('fDes').innerHTML=cfg.descuentos.map((x,i)=>`<option value="${i}">${esc(x.n)} · ancho −${+x.a} · alto −${+x.h} mm</option>`).join('');
+ if(v&&cfg.vidrios.includes(v))$('fVid').value=v;
+ if(d&&cfg.descuentos[d])$('fDes').value=d;
+}
+function renderList(){
+ const L=cur?.lineas||[];
+ if(!cur){$('list').innerHTML='<div class="empty">Crea un pedido para empezar a medir.</div>';$('tot').innerHTML='';$('txt').textContent='';return}
+ $('list').innerHTML=L.length?`<table class="stack"><thead><tr><th>Ubicación</th><th>Vidrio</th><th>Hueco</th><th>Corte</th><th>Ud</th><th>Fotos</th><th></th></tr></thead><tbody>${
+  L.map(l=>{const c=cutOf(l);return `<tr data-id="${esc(l.id)}" class="${l.id===editId?'sel':''}"><td>${esc(l.ubic||'—')}</td><td>${esc(l.vidrio)}</td><td class="n">${l.ancho} × ${l.alto}</td><td class="n"><b>${c.a} × ${c.h}</b></td><td class="n">${l.cant}</td><td>${(l.fotos||[]).length?`<span class="th">${l.fotos.map(id=>`<img src="/_blob/${esc(id)}" alt="Foto" data-lb="${esc(id)}" loading="lazy">`).join('')}</span>`:''}</td><td><button class="sm del" data-del="${esc(l.id)}" aria-label="Borrar medida">Borrar</button></td></tr>`}).join('')
+ }</tbody></table>`:'<div class="empty">Aún no hay medidas en este pedido.</div>';
+ const pz=L.reduce((s,l)=>s+l.cant,0),M=L.reduce((s,l)=>s+m2(l),0);
+ $('tot').innerHTML=`<div><b>${L.length}</b><span>medidas</span></div><div><b>${pz}</b><span>piezas</span></div><div><b>${fmt(M)}</b><span>m² de vidrio</span></div>`;
+ $('txt').textContent=orderText();
+}
+function orderText(){
+ if(!cur)return'';
+ const L=[...cur.lineas].sort((a,b)=>a.vidrio.localeCompare(b.vidrio));
+ let t=`PEDIDO DE VIDRIO\nCliente/obra: ${cur.cliente||'-'}\nFecha: ${cur.fecha}${cur.operario?'\nMedido por: '+cur.operario:''}\n\n`;
+ let g='';
+ L.forEach(l=>{if(l.vidrio!==g){g=l.vidrio;t+=`— ${g}\n`}const c=cutOf(l);t+=`  ${l.cant} ud  ${c.a} x ${c.h} mm${l.ubic?'  ('+l.ubic+')':''}\n`});
+ const pz=L.reduce((s,l)=>s+l.cant,0),M=L.reduce((s,l)=>s+m2(l),0);
+ return t+`\nTotal: ${pz} piezas · ${fmt(M)} m²\nMedidas de corte en mm (ancho x alto), descuentos ya aplicados.`;
+}
+function preview(){
+ const an=+$('fAn').value||0,al=+$('fAl').value||0,d=cfg.descuentos[$('fDes').value]||{a:0,h:0};
+ const ca=Math.max(0,an-d.a),ch=Math.max(0,al-d.h);
+ $('cutT').textContent=an&&al?`${ca} × ${ch}`:'—';
+ $('cutS').textContent=an&&al?`mm de corte · descuento −${d.a} ancho, −${d.h} alto`:'Medida de corte (ancho × alto)';
+ draw(an||1000,al||1200,ca||(an?0:1000-d.a),ch||(al?0:1200-d.h),!(an&&al));
+}
+function draw(an,al,ca,ch,ghost){
+ const W=400,H=300,pad=46,s=Math.min((W-pad*2)/an,(H-pad*2)/al);
+ const fw=an*s,fh=al*s,x=(W-fw)/2,y=(H-fh)/2+4;
+ const gw=Math.max(0,ca*s),gh=Math.max(0,ch*s),gx=x+(fw-gw)/2,gy=y+(fh-gh)/2;
+ const lbl=ghost?'':'';
+ $('draw').innerHTML=`
+ <rect x="${x-10}" y="${y-10}" width="${fw+20}" height="${fh+20}" rx="3" fill="var(--frame)" opacity=".35"/>
+ <rect x="${x}" y="${y}" width="${fw}" height="${fh}" fill="var(--bg)" stroke="var(--frame)" stroke-dasharray="4 4"/>
+ <rect x="${gx}" y="${gy}" width="${gw}" height="${gh}" fill="var(--glassbg)" stroke="var(--glass)" stroke-width="2"/>
+ <path d="M${gx+gw*.15} ${gy+gh*.35} L${gx+gw*.35} ${gy+gh*.12} M${gx+gw*.15} ${gy+gh*.55} L${gx+gw*.55} ${gy+gh*.12}" stroke="var(--bg)" stroke-width="4" opacity=".7" stroke-linecap="round"/>
+ <line x1="${x}" y1="${y-24}" x2="${x+fw}" y2="${y-24}" stroke="var(--mute)"/>
+ <text x="${W/2}" y="${y-30}" text-anchor="middle" font-size="13" fill="var(--mute)">hueco ${ghost?'ancho':an}</text>
+ <text x="${x+fw+18}" y="${y+fh/2}" font-size="13" fill="var(--mute)" text-anchor="middle" transform="rotate(90 ${x+fw+18} ${y+fh/2})">hueco ${ghost?'alto':al}</text>
+ <text x="${W/2}" y="${gy+gh/2}" text-anchor="middle" font-size="18" font-weight="800" fill="var(--glass)">${ghost?'vidrio':ca+' × '+ch}</text>
+ <text x="${W/2}" y="${gy+gh/2+20}" text-anchor="middle" font-size="12" fill="var(--glass)">${ghost?'introduce medidas':'corte'}</text>`;
+}
+function renderCfg(){
+ if(document.activeElement?.closest?.('.cfg'))return;
+ $('dList').innerHTML=cfg.descuentos.map((d,i)=>`<div class="dl"><input aria-label="Perfil" data-i="${i}" data-k="n" value="${esc(d.n)}"><input aria-label="Descuento ancho" type="number" inputmode="numeric" data-i="${i}" data-k="a" value="${+d.a}"><input aria-label="Descuento alto" type="number" inputmode="numeric" data-i="${i}" data-k="h" value="${+d.h}"><button class="sm del" data-dd="${i}">Quitar</button></div>`).join('');
+ $('vList').value=cfg.vidrios.join('\n');
+}
+function renderAll(){renderSel();renderHead();renderList();preview()}
+
+/* ---------- acciones ---------- */
+function setCur(id){cur=pedidos.find(p=>p.id===id)||null;editId=null;resetForm();renderAll()}
+function resetForm(){editId=null;fFotos=[];renderFotos();$('fUb').value='';$('fAn').value='';$('fAl').value='';$('fCa').value=1;$('fTitle').textContent='Nueva medida';$('fOk').textContent='Añadir al pedido';$('fCancel').hidden=true}
+$('pNew').onclick=()=>{
+ const p={id:uid(),cliente:'',operario:local.read('mv_op',''),fecha:today(),enviado:false,lineas:[],upd:Date.now()};
+ pedidos.push(p);cur=p;persist();resetForm();renderAll();$('pCli').focus();
+};
+$('pSel').onchange=e=>setCur(e.target.value);
+for(const [i,k] of [['pCli','cliente'],['pOp','operario'],['pFec','fecha']])$(i).addEventListener('change',e=>{if(!cur)return;cur[k]=e.target.value;if(k==='operario')local.write('mv_op',e.target.value);persist();renderSel();renderList()});
+['fAn','fAl','fDes'].forEach(i=>$(i).addEventListener('input',preview));
+$('f').addEventListener('submit',e=>{
+ e.preventDefault();if(!cur)return;
+ if(uploading){toast('Espera a que terminen de subirse las fotos');return}
+ const an=Math.round(+$('fAn').value),al=Math.round(+$('fAl').value),ca=Math.max(1,Math.round(+$('fCa').value||1));
+ if(!(an>0&&al>0)){toast('Introduce ancho y alto del hueco');($('fAn').value?$('fAl'):$('fAn')).focus();return}
+ const d=cfg.descuentos[$('fDes').value]||{n:'',a:0,h:0};
+ const l={id:editId||uid(),ubic:$('fUb').value.trim(),vidrio:$('fVid').value,perfil:d.n,dA:+d.a,dH:+d.h,ancho:an,alto:al,cant:ca,fotos:[...fFotos]};
+ if(editId){const i=cur.lineas.findIndex(x=>x.id===editId);if(i>=0)cur.lineas[i]=l}else cur.lineas.push(l);
+ persist();toast(editId?'Medida actualizada':'Medida añadida');resetForm();renderList();preview();$('fUb').focus();
+});
+$('fCancel').onclick=()=>{resetForm();renderList();preview()};
+$('list').addEventListener('click',e=>{
+ const lb=e.target.closest('[data-lb]');if(lb){openLb(lb.dataset.lb);return}
+ const del=e.target.closest('[data-del]');
+ if(del){toast.pd=null;const i=cur.lineas.findIndex(x=>x.id===del.dataset.del);lastDel={l:cur.lineas[i],i,p:cur.id};cur.lineas.splice(i,1);if(editId===lastDel.l.id)resetForm();persist();renderList();toast('Medida borrada',true);return}
+ const tr=e.target.closest('tr[data-id]');if(!tr)return;
+ const l=cur.lineas.find(x=>x.id===tr.dataset.id);if(!l)return;
+ editId=l.id;$('fUb').value=l.ubic;$('fAn').value=l.ancho;$('fAl').value=l.alto;$('fCa').value=l.cant;fFotos=[...(l.fotos||[])];renderFotos();
+ if(!cfg.vidrios.includes(l.vidrio)){cfg.vidrios.push(l.vidrio);renderOpts()}
+ $('fVid').value=l.vidrio;
+ let di=cfg.descuentos.findIndex(d=>d.n===l.perfil&&+d.a===l.dA&&+d.h===l.dH);
+ if(di<0)di=cfg.descuentos.findIndex(d=>+d.a===l.dA&&+d.h===l.dH);
+ if(di>=0)$('fDes').value=di;
+ $('fTitle').textContent='Editar medida';$('fOk').textContent='Guardar cambios';$('fCancel').hidden=false;
+ renderList();preview();$('f').scrollIntoView({behavior:'smooth',block:'start'});
+});
+$('toastB').onclick=()=>{
+ if(lastDel){const p=pedidos.find(x=>x.id===lastDel.p);if(p){p.lineas.splice(lastDel.i,0,lastDel.l);if(p===cur){persist();renderList()}else{store.savePedido(p)}}lastDel=null}
+ else if(lastDel===null&&toast.pd){pedidos.push(toast.pd);cur=toast.pd;persist();toast.pd=null;renderAll()}
+ $('toast').style.display='none';
+};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(orderText());toast('Pedido copiado')}catch(e){const r=document.createRange();r.selectNodeContents($('txt'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Texto seleccionado: cópialo')}};
+$('sent').onclick=()=>{if(!cur)return;cur.enviado=!cur.enviado;persist();renderSel();renderHead()};
+$('pDel').onclick=()=>{
+ if(!cur)return;const p=cur;
+ if($('pDel').dataset.c!=='1'){$('pDel').dataset.c='1';$('pDel').textContent='Pulsa otra vez para borrar';setTimeout(()=>{$('pDel').dataset.c='';$('pDel').textContent='Borrar pedido'},3000);return}
+ $('pDel').dataset.c='';$('pDel').textContent='Borrar pedido';
+ pedidos=pedidos.filter(x=>x!==p);store.delPedido(p.id);lastDel=null;toast.pd=p;
+ cur=pedidos[0]||null;resetForm();renderAll();toast('Pedido borrado',true);
+};
+$('dList').addEventListener('input',e=>{const t=e.target,i=t.dataset.i;if(i==null)return;cfg.descuentos[i][t.dataset.k]=t.dataset.k==='n'?t.value:Math.round(+t.value||0);$('cfgSt').textContent='Cambios sin guardar'});
+$('dList').addEventListener('click',e=>{const b=e.target.closest('[data-dd]');if(!b)return;cfg.descuentos.splice(+b.dataset.dd,1);$('cfgSt').textContent='Cambios sin guardar';document.activeElement.blur();renderCfg();renderOpts();preview()});
+$('dAdd').onclick=()=>{cfg.descuentos.push({n:'Nuevo perfil',a:0,h:0});$('cfgSt').textContent='Cambios sin guardar';renderCfg();const ins=$('dList').querySelectorAll('input[data-k=n]');ins[ins.length-1].focus();ins[ins.length-1].select()};
+$('vList').addEventListener('input',()=>$('cfgSt').textContent='Cambios sin guardar');
+$('cfgSave').onclick=()=>{
+ cfg.vidrios=$('vList').value.split('\n').map(s=>s.trim()).filter(Boolean);
+ if(!cfg.vidrios.length)cfg.vidrios=[...DEF.vidrios];
+ if(!cfg.descuentos.length)cfg.descuentos=[{n:'Sin descuento (medida exacta)',a:0,h:0}];
+ store.saveCfg(cfg).then(()=>{$('cfgSt').textContent='Guardado';document.activeElement.blur();renderCfg();renderOpts();preview()}).catch(()=>$('cfgSt').textContent='No se pudo guardar');
+};
+
+/* ---------- PDF ---------- */
+let dl=null;
+function loadPdfLib(){
+ if(window.jspdf)return Promise.resolve(window.jspdf);
+ return loadPdfLib.p||(loadPdfLib.p=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=()=>ok(window.jspdf);sc.onerror=()=>{loadPdfLib.p=null;ko()};document.head.appendChild(sc)}));
+}
+const L1=t=>String(t??'').replace(/[−–—]/g,'-').replace(/[^\u0000-ÿ]/g,'?');
+const fdate=d=>d?d.split('-').reverse().join('/'):'-';
+async function buildPdf(J){
+ const doc=new J.jsPDF({unit:'mm',format:'a4'}),M=15,R=195;
+ const cols=[['Nº',M],['Ubicación',24],['Perfil',68],['Hueco',118],['Corte',144],['Ud',172],['m²',R,'right']];
+ const fit=(t,w)=>{t=L1(t);while(t.length>1&&doc.getTextWidth(t)>w)t=t.slice(0,-1);return t};
+ let y;
+ const head=()=>{doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(90);cols.forEach(([n,x,a])=>doc.text(L1(n),x,y,a?{align:a}:undefined));doc.setDrawColor(180);doc.line(M,y+2,R,y+2);doc.setTextColor(0);y+=8};
+ const need=h=>{if(y+h>280){doc.addPage();y=20;head()}};
+ doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text('Pedido de vidrio',M,22);
+ doc.setFontSize(11);doc.setFont('helvetica','normal');
+ y=31;
+ [['Cliente / obra',cur.cliente||'-'],['Fecha',fdate(cur.fecha)],['Medido por',cur.operario||'-']].forEach(([k,v])=>{doc.setTextColor(90);doc.text(L1(k),M,y);doc.setTextColor(0);doc.text(fit(v,140),50,y);y+=6});
+ y+=6;head();
+ const Ls=[...cur.lineas].sort((a,b)=>a.vidrio.localeCompare(b.vidrio));
+ let g=null,n=0;const nums={};
+ const groups={};Ls.forEach(l=>{(groups[l.vidrio]??={pz:0,m:0});groups[l.vidrio].pz+=l.cant;groups[l.vidrio].m+=m2(l)});
+ Ls.forEach(l=>{
+  if(l.vidrio!==g){g=l.vidrio;need(16);y+=2;doc.setFillColor(222,238,240);doc.rect(M,y-5,R-M,7.5,'F');doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text(fit(g,120),M+2,y);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(L1(groups[g].pz+' piezas · '+fmt(groups[g].m)+' m²'),R-2,y,{align:'right'});y+=8}
+  need(7);n++;nums[l.id]=n;const c=cutOf(l);doc.setFontSize(10);doc.setFont('helvetica','normal');
+  doc.text(String(n),M,y);doc.text(fit(l.ubic||'-',42),24,y);doc.text(fit(l.perfil||'-',46),68,y);
+  doc.text(L1(l.ancho+' × '+l.alto),118,y);doc.setFont('helvetica','bold');doc.text(L1(c.a+' × '+c.h),144,y);doc.setFont('helvetica','normal');
+  doc.text(String(l.cant),172,y);doc.text(L1(fmt(m2(l))),R,y,{align:'right'});
+  doc.setDrawColor(225);doc.line(M,y+2.2,R,y+2.2);y+=7;
+ });
+ need(24);y+=4;doc.setDrawColor(0);doc.line(M,y,R,y);y+=8;
+ const pz=Ls.reduce((s,l)=>s+l.cant,0),Mt=Ls.reduce((s,l)=>s+m2(l),0);
+ doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text(L1('Total: '+pz+' piezas · '+fmt(Mt)+' m²'),M,y);y+=7;
+ doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(90);doc.text(L1('Medidas en mm (ancho × alto). Las medidas de corte ya llevan el descuento del perfil aplicado.'),M,y);
+ const withF=Ls.filter(l=>(l.fotos||[]).length);
+ if(withF.length){
+  doc.addPage();y=22;doc.setTextColor(0);doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text('Fotos del hueco',M,y);y+=8;
+  const W=87,G=6;let col=0,rowH=0;
+  for(const l of withF)for(const id of l.fotos){
+   const im=await imgData(id);if(!im)continue;
+   const h=Math.min(W*im.h/im.w,95),w=h*im.w/im.h;
+   if(col===0&&y+h+10>282){doc.addPage();y=20}
+   const x=M+col*(W+G);
+   doc.addImage(im.d,'JPEG',x,y,w,h);
+   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(60);
+   doc.text(fit('Nº '+nums[l.id]+' · '+(l.ubic||'-')+' · hueco '+l.ancho+' × '+l.alto,W),x,y+h+5);
+   rowH=Math.max(rowH,h+10);
+   if(++col===2){col=0;y+=rowH+4;rowH=0}
+  }
+ }
+ const P=doc.getNumberOfPages();for(let i=1;i<=P;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(120);doc.text(L1('Página '+i+' de '+P),R,290,{align:'right'})}
+ return doc.output('arraybuffer');
+}
+$('pdf').onclick=async()=>{
+ if(!cur||!dl)return;
+ if(!cur.lineas.length){toast('El pedido no tiene medidas');return}
+ const b=$('pdf');b.disabled=true;b.textContent='Generando…';
+ try{
+  const J=await loadPdfLib();
+  const name=('Pedido '+(cur.cliente||'vidrio')+' '+cur.fecha).replace(/[\\/:*?"<>|]+/g,'-').trim()+'.pdf';
+  await dl.save({filename:name,data:await buildPdf(J)});toast('PDF guardado');
+ }catch(e){
+  const c=e?.code;
+  if(c==='declined'){}else if(c==='rate_limited')toast('Espera un momento y vuelve a intentarlo');
+  else if(c==='host_unavailable')toast('Esta app no puede guardar archivos aquí: ábrela en el navegador');
+  else toast(e&&e.code?'No se pudo guardar el PDF':'No se pudo generar el PDF (¿sin conexión?)');
+ }finally{b.disabled=false;b.textContent='Descargar PDF'}
+};
+
+/* ---------- fotos ---------- */
+let assets=null,fFotos=[],uploading=0;
+function renderFotos(){
+ $('fPh').innerHTML=fFotos.map((id,i)=>`<figure><img src="/_blob/${esc(id)}" alt="Foto ${i+1}" data-lb="${esc(id)}"><button type="button" class="x" data-rm="${i}" aria-label="Quitar foto">×</button></figure>`).join('')+(uploading?'<figure class="up">Subiendo…</figure>':'');
+}
+function openLb(id){$('lbImg').src='/_blob/'+id;$('lb').hidden=false;$('lbX').focus()}
+$('lbX').onclick=$('lb').onclick=e=>{if(e.target.id!=='lbImg')$('lb').hidden=true};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('lb').hidden=true});
+$('fPh').addEventListener('click',e=>{
+ const rm=e.target.closest('[data-rm]');if(rm){fFotos.splice(+rm.dataset.rm,1);renderFotos();return}
+ const lb=e.target.closest('[data-lb]');if(lb)openLb(lb.dataset.lb);
+});
+function shrink(f){return new Promise((ok,ko)=>{
+ const u=URL.createObjectURL(f),im=new Image();
+ im.onload=()=>{const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):ko(),'image/jpeg',.82)};
+ im.onerror=()=>{URL.revokeObjectURL(u);ko()};im.src=u;
+})}
+$('fPhB').onclick=()=>$('fFile').click();
+$('fFile').onchange=async e=>{
+ const fs=[...e.target.files];e.target.value='';
+ for(const f of fs){
+  uploading++;renderFotos();
+  try{const b=await shrink(f);const r=await assets.upload(b,{type:'image/jpeg'});fFotos.push(r.id)}
+  catch(err){toast(err?.code==='unsupported_type'?err.message:err?.code==='quota_or_state'?'No queda espacio para más fotos':'No se pudo subir la foto')}
+  finally{uploading--;renderFotos()}
+ }
+};
+function imgData(id){return fetch('/_blob/'+id).then(r=>r.ok?r.blob():null).then(b=>b&&new Promise(ok=>{
+ const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>ok({d:fr.result,w:im.naturalWidth,h:im.naturalHeight});im.onerror=()=>ok(null);im.src=fr.result};fr.onerror=()=>ok(null);fr.readAsDataURL(b)
+})).catch(()=>null)}
+window.claude?.use?.('assets')?.then(a=>{assets=a;$('fPhB').hidden=!a;if(!a)$('fPhN').textContent='No tienes permiso para subir fotos en esta app.'}).catch(()=>{});
+window.claude?.use?.('downloads')?.then(d=>{dl=d;$('pdf').hidden=!d}).catch(()=>{});
+
+/* ---------- arranque ---------- */
+function start(s){
+ store=s;
+ $('mode').textContent=s.kind==='shared'?'Pedidos compartidos con el equipo':'Guardado solo en este dispositivo';
+ s.watchCfg(c=>{if(c&&Array.isArray(c.descuentos)&&Array.isArray(c.vidrios)){cfg={descuentos:c.descuentos.map(d=>({...d})),vidrios:[...c.vidrios]};renderCfg();renderOpts();preview()}});
+ s.watchPedidos(list=>{
+  const keep=cur?.id;
+  pedidos=list.map(p=>({...p,lineas:(p.lineas||[]).map(l=>({...l}))}));
+  cur=pedidos.find(p=>p.id===keep)||[...pedidos].sort((a,b)=>b.upd-a.upd)[0]||null;
+  renderAll();
+ });
+ renderHead();
+}
+renderOpts();renderCfg();renderAll();
+let started=false;
+const fallback=setTimeout(()=>{if(!started){started=true;start(local)}},10000);
+(window.claude?.use?window.claude.use('db'):Promise.resolve(null)).then(db=>{
+ if(started)return;started=true;clearTimeout(fallback);start(db?shared(db):local);
+}).catch(()=>{if(!started){started=true;clearTimeout(fallback);start(local)}});
+}
+</script>
+</body>
+</html>
