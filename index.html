@@ -226,7 +226,7 @@ function shared(db){return{
 const SUPA={url:'https://cemftffrqtoouwpfyink.supabase.co',key:'sb_publishable_V8Yrja4x8MMzEvUasBo7Ig_0HCtVV0V'};
 function cloudStore(){
  const L=local,cp=o=>JSON.parse(JSON.stringify(o));
- let auth=L.read('mv_auth',null),list=L.read('mv_pedidos',[]),dirty=new Set(L.read('mv_dirty',[])),borr=L.read('mv_borr',[]),up=new Set(L.read('mv_up',[]));
+ let auth=L.read('mv_auth',null),list=L.read('mv_pedidos',[]),dirty=new Set(L.read('mv_dirty',null)??L.read('mv_pedidos',[]).map(p=>p.id)),borr=L.read('mv_borr',[]),up=new Set(L.read('mv_up',[]));
  let since=L.read('mv_since','1970-01-01T00:00:00Z'),cbP=null,cbC=null,timer=null,busy=false,again=false,lastOk=0;
  const keep=()=>{L.write('mv_pedidos',list);L.write('mv_dirty',[...dirty]);L.write('mv_borr',borr);L.write('mv_up',[...up]);L.write('mv_since',since)};
  const pend=()=>dirty.size+borr.length;
