@@ -14,6 +14,8 @@ App web para que los operarios tomen las medidas de los huecos en obra, apliquen
   | Junquillo desmontable 2 cm | 20 mm |
   | Perfil U fijo 1,5 cm | 17 mm |
   | Perfil U fijo 2 cm | 22 mm |
+  | Marco para espejo | 3 mm |
+  | Medida sin descuento | 0 mm |
 
 - Totales de piezas y m², texto del pedido para copiar (WhatsApp o correo) y PDF A4 con página de fotos.
 - Descuentos y tipos de vidrio editables desde la propia app.

@@ -172,10 +172,10 @@ const DEF={
   {n:'Junquillo desmontable 2 cm',a:20,h:20},
   {n:'Perfil U fijo 1,5 cm',a:17,h:17},
   {n:'Perfil U fijo 2 cm',a:22,h:22},
-  {n:'Sin descuento (medida exacta)',a:0,h:0}
+  {n:'Marco para espejo',a:3,h:3},
+  {n:'Medida sin descuento',a:0,h:0}
  ],
-
- vidrios:['Monolítico 4 mm','Monolítico 6 mm','Laminar 3+3','Laminar 4+4','Cámara 4/12/4','Cámara 4/16/3+3 bajo emisivo','Templado 8 mm','Espejo 4 mm']
+ vidrios:['Monolítico 4 mm','Monolítico 6 mm','Laminar 3+3','Laminar 4+4','Laminar 5+5','Laminar 6+6','Cámara 4/12/4','Cámara 4/16/3+3 bajo emisivo','Templado 8 mm','Templado 10 mm','Espejo 4 mm','Espejo 5 mm']
 };
 let cfg=JSON.parse(JSON.stringify(DEF));
 let pedidos=[], cur=null, editId=null, lastDel=null, store=null;
@@ -333,7 +333,7 @@ $('vList').addEventListener('input',()=>$('cfgSt').textContent='Cambios sin guar
 $('cfgSave').onclick=()=>{
  cfg.vidrios=$('vList').value.split('\n').map(s=>s.trim()).filter(Boolean);
  if(!cfg.vidrios.length)cfg.vidrios=[...DEF.vidrios];
- if(!cfg.descuentos.length)cfg.descuentos=[{n:'Sin descuento (medida exacta)',a:0,h:0}];
+ if(!cfg.descuentos.length)cfg.descuentos=[{n:'Medida sin descuento',a:0,h:0}];
  store.saveCfg(cfg).then(()=>{$('cfgSt').textContent='Guardado';document.activeElement.blur();renderCfg();renderOpts();preview()}).catch(()=>$('cfgSt').textContent='No se pudo guardar');
 };
 
