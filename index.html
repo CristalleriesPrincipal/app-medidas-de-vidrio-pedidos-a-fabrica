@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Medidas de vidrio</title>
-<meta name="claude:search" content="App de obra para tomar medidas de huecos de vidrio, aplicar el descuento de cada perfil y obtener la medida de corte. Agrupa las medidas en pedidos por cliente u obra, guarda fotos de cada hueco y observaciones, calcula piezas y metros cuadrados y genera el texto del pedido para copiar o un PDF para enviar a fábrica. Muestra un dibujo del vidrio con hueco y medida final, en blanco con acentos azul vidrio.">
+<meta name="claude:search" content="App de obra para tomar medidas de huecos de vidrio, aplicar el descuento de cada perfil y obtener la medida de corte. Agrupa las medidas en pedidos por cliente u obra, guarda fotos y notas de cada hueco, observaciones del pedido, calcula piezas y metros cuadrados y genera el texto del pedido para copiar o un PDF para enviar a fábrica. Muestra un dibujo del vidrio con hueco y medida final, en blanco con acentos azul vidrio.">
 <meta name="theme-color" content="#2b8a97">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
@@ -112,6 +112,7 @@ section.cfg{background:var(--panel)}
     <div><label>Fotos del hueco</label><div class="ph" id="fPh"></div>
      <div class="row" style="margin-top:8px"><button type="button" id="fPhB" class="sm" hidden>Añadir foto</button><span id="fPhN" class="note"></span></div>
      <input type="file" id="fFile" accept="image/*" multiple hidden></div>
+    <div><label for="fNota">Nota de esta medida</label><input id="fNota" placeholder="Ej. Canto pulido, esquina en chaflán…" autocomplete="off"></div>
     <div class="cut" aria-live="polite"><b id="cutT">—</b><span id="cutS">Medida de corte (ancho × alto)</span></div>
     <div class="row"><button class="pri" id="fOk" type="submit">Añadir al pedido</button><button type="button" id="fCancel" hidden>Cancelar edición</button></div>
    </form>
@@ -232,7 +233,7 @@ function renderList(){
  const L=cur?.lineas||[];
  if(!cur){$('list').innerHTML='<div class="empty">Crea un pedido para empezar a medir.</div>';$('tot').innerHTML='';$('txt').textContent='';return}
  $('list').innerHTML=L.length?`<table class="stack"><thead><tr><th>Ubicación</th><th>Vidrio</th><th>Hueco</th><th>Corte</th><th>Ud</th><th>Fotos</th><th></th></tr></thead><tbody>${
-  L.map(l=>{const c=cutOf(l);return `<tr data-id="${esc(l.id)}" class="${l.id===editId?'sel':''}"><td>${esc(l.ubic||'—')}</td><td>${esc(l.vidrio)}</td><td class="n">${l.ancho} × ${l.alto}</td><td class="n"><b>${c.a} × ${c.h}</b></td><td class="n">${l.cant}</td><td>${(l.fotos||[]).length?`<span class="th">${l.fotos.map(id=>`<img src="${esc(furl(id))}" alt="Foto" data-lb="${esc(id)}" loading="lazy">`).join('')}</span>`:''}</td><td><button class="sm del" data-del="${esc(l.id)}" aria-label="Borrar medida">Borrar</button></td></tr>`}).join('')
+  L.map(l=>{const c=cutOf(l);return `<tr data-id="${esc(l.id)}" class="${l.id===editId?'sel':''}"><td>${esc(l.ubic||'—')}${l.nota?`<div class="note">${esc(l.nota)}</div>`:''}</td><td>${esc(l.vidrio)}</td><td class="n">${l.ancho} × ${l.alto}</td><td class="n"><b>${c.a} × ${c.h}</b></td><td class="n">${l.cant}</td><td>${(l.fotos||[]).length?`<span class="th">${l.fotos.map(id=>`<img src="${esc(furl(id))}" alt="Foto" data-lb="${esc(id)}" loading="lazy">`).join('')}</span>`:''}</td><td><button class="sm del" data-del="${esc(l.id)}" aria-label="Borrar medida">Borrar</button></td></tr>`}).join('')
  }</tbody></table>`:'<div class="empty">Aún no hay medidas en este pedido.</div>';
  hydrate($('list'));
  const pz=L.reduce((s,l)=>s+l.cant,0),M=L.reduce((s,l)=>s+m2(l),0);
@@ -244,7 +245,7 @@ function orderText(){
  const L=[...cur.lineas].sort((a,b)=>a.vidrio.localeCompare(b.vidrio));
  let t=`PEDIDO DE VIDRIO\nCliente/obra: ${cur.cliente||'-'}\nFecha: ${cur.fecha}${cur.operario?'\nMedido por: '+cur.operario:''}\n\n`;
  let g='';
- L.forEach(l=>{if(l.vidrio!==g){g=l.vidrio;t+=`— ${g}\n`}const c=cutOf(l);t+=`  ${l.cant} ud  ${c.a} x ${c.h} mm${l.ubic?'  ('+l.ubic+')':''}\n`});
+ L.forEach(l=>{if(l.vidrio!==g){g=l.vidrio;t+=`— ${g}\n`}const c=cutOf(l);t+=`  ${l.cant} ud  ${c.a} x ${c.h} mm${l.ubic?'  ('+l.ubic+')':''}\n`;if(l.nota)t+=`     Nota: ${l.nota}\n`});
  const pz=L.reduce((s,l)=>s+l.cant,0),M=L.reduce((s,l)=>s+m2(l),0);
  return t+`\nTotal: ${pz} piezas · ${fmt(M)} m²\nMedidas de corte en mm (ancho x alto), descuentos ya aplicados.`+(cur.obs?.trim()?`\n\nOBSERVACIONES:\n${cur.obs.trim()}`:'');
 }
@@ -280,7 +281,7 @@ function renderAll(){renderSel();renderHead();renderList();preview()}
 
 /* ---------- acciones ---------- */
 function setCur(id){cur=pedidos.find(p=>p.id===id)||null;editId=null;resetForm();renderAll()}
-function resetForm(){editId=null;fFotos=[];renderFotos();$('fUb').value='';$('fAn').value='';$('fAl').value='';$('fCa').value=1;$('fTitle').textContent='Nueva medida';$('fOk').textContent='Añadir al pedido';$('fCancel').hidden=true}
+function resetForm(){editId=null;fFotos=[];renderFotos();$('fUb').value='';$('fNota').value='';$('fAn').value='';$('fAl').value='';$('fCa').value=1;$('fTitle').textContent='Nueva medida';$('fOk').textContent='Añadir al pedido';$('fCancel').hidden=true}
 $('pNew').onclick=()=>{
  const p={id:uid(),cliente:'',operario:local.read('mv_op',''),fecha:today(),enviado:false,lineas:[],upd:Date.now()};
  pedidos.push(p);cur=p;persist();resetForm();renderAll();$('pCli').focus();
@@ -297,7 +298,7 @@ $('f').addEventListener('submit',e=>{
  const an=Math.round(+$('fAn').value),al=Math.round(+$('fAl').value),ca=Math.max(1,Math.round(+$('fCa').value||1));
  if(!(an>0&&al>0)){toast('Introduce ancho y alto del hueco');($('fAn').value?$('fAl'):$('fAn')).focus();return}
  const d=cfg.descuentos[$('fDes').value]||{n:'',a:0,h:0};
- const l={id:editId||uid(),ubic:$('fUb').value.trim(),vidrio:$('fVid').value,perfil:d.n,dA:+d.a,dH:+d.h,ancho:an,alto:al,cant:ca,fotos:[...fFotos]};
+ const l={id:editId||uid(),ubic:$('fUb').value.trim(),vidrio:$('fVid').value,perfil:d.n,dA:+d.a,dH:+d.h,ancho:an,alto:al,cant:ca,fotos:[...fFotos],nota:$('fNota').value.trim()};
  if(editId){const i=cur.lineas.findIndex(x=>x.id===editId);if(i>=0)cur.lineas[i]=l}else cur.lineas.push(l);
  persist();toast(editId?'Medida actualizada':'Medida añadida');resetForm();renderList();preview();$('fUb').focus();
 });
@@ -308,7 +309,7 @@ $('list').addEventListener('click',e=>{
  if(del){toast.pd=null;const i=cur.lineas.findIndex(x=>x.id===del.dataset.del);lastDel={l:cur.lineas[i],i,p:cur.id};cur.lineas.splice(i,1);if(editId===lastDel.l.id)resetForm();persist();renderList();toast('Medida borrada',true);return}
  const tr=e.target.closest('tr[data-id]');if(!tr)return;
  const l=cur.lineas.find(x=>x.id===tr.dataset.id);if(!l)return;
- editId=l.id;$('fUb').value=l.ubic;$('fAn').value=l.ancho;$('fAl').value=l.alto;$('fCa').value=l.cant;fFotos=[...(l.fotos||[])];renderFotos();
+ editId=l.id;$('fUb').value=l.ubic;$('fAn').value=l.ancho;$('fAl').value=l.alto;$('fCa').value=l.cant;$('fNota').value=l.nota||'';fFotos=[...(l.fotos||[])];renderFotos();
  if(!cfg.vidrios.includes(l.vidrio)){cfg.vidrios.push(l.vidrio);renderOpts()}
  $('fVid').value=l.vidrio;
  let di=cfg.descuentos.findIndex(d=>d.n===l.perfil&&+d.a===l.dA&&+d.h===l.dH);
@@ -368,9 +369,12 @@ async function buildPdf(J){
  Ls.forEach(l=>{
   if(l.vidrio!==g){g=l.vidrio;need(16);y+=2;doc.setFillColor(222,238,240);doc.rect(M,y-5,R-M,7.5,'F');doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text(fit(g,120),M+2,y);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(L1(groups[g].pz+' piezas · '+fmt(groups[g].m)+' m²'),R-2,y,{align:'right'});y+=8}
   need(7);n++;nums[l.id]=n;const c=cutOf(l);doc.setFontSize(10);doc.setFont('helvetica','normal');
-  doc.text(String(n),M,y);doc.text(fit(l.ubic||'-',42),24,y);doc.text(fit(l.perfil||'-',46),68,y);
+  doc.text(String(n),M,y);doc.text(fit(l.ubic||'-',42),24,y);doc.setFontSize(8.5);doc.text(fit(l.perfil||'-',48),68,y);doc.setFontSize(10);
   doc.text(L1(l.ancho+' × '+l.alto),118,y);doc.setFont('helvetica','bold');doc.text(L1(c.a+' × '+c.h),144,y);doc.setFont('helvetica','normal');
   doc.text(String(l.cant),172,y);doc.text(L1(fmt(m2(l))),R,y,{align:'right'});
+  if(l.nota){doc.setFont('helvetica','italic');doc.setFontSize(9);doc.setTextColor(70);
+   for(const ln of doc.splitTextToSize(L1('Nota: '+l.nota),R-24)){y+=4.5;need(5);doc.text(ln,24,y)}
+   doc.setTextColor(0);doc.setFont('helvetica','normal')}
   doc.setDrawColor(225);doc.line(M,y+2.2,R,y+2.2);y+=7;
  });
  need(24);y+=4;doc.setDrawColor(0);doc.line(M,y,R,y);y+=8;
