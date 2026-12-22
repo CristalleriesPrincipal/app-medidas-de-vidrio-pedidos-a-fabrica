@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Medidas de vidrio</title>
-<meta name="claude:search" content="App de obra para tomar medidas de huecos de vidrio, aplicar el descuento de cada perfil y obtener la medida de corte. Agrupa las medidas en pedidos por cliente u obra, guarda fotos de cada hueco, calcula piezas y metros cuadrados y genera el texto del pedido para copiar o un PDF para enviar a fábrica. Muestra un dibujo del vidrio con hueco y medida final, en blanco con acentos azul vidrio.">
+<meta name="claude:search" content="App de obra para tomar medidas de huecos de vidrio, aplicar el descuento de cada perfil y obtener la medida de corte. Agrupa las medidas en pedidos por cliente u obra, guarda fotos de cada hueco y observaciones, calcula piezas y metros cuadrados y genera el texto del pedido para copiar o un PDF para enviar a fábrica. Muestra un dibujo del vidrio con hueco y medida final, en blanco con acentos azul vidrio.">
 <meta name="theme-color" content="#2b8a97">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
@@ -122,6 +122,8 @@ section.cfg{background:var(--panel)}
    <h2>Medidas del pedido</h2>
    <div id="list"></div>
    <div class="tot" id="tot"></div>
+   <h2 style="margin-top:24px"><label for="pObs" style="font-size:inherit;color:inherit;margin:0">Observaciones</label></h2>
+   <textarea id="pObs" rows="4" placeholder="Ej. Llamar antes de entregar, canto pulido, acceso por el patio…"></textarea>
    <h2 style="margin-top:24px">Texto para fábrica</h2>
    <div class="row"><button id="wa" class="pri" hidden>Enviar por WhatsApp</button><button id="copy" class="pri">Copiar pedido</button><button id="pdf" class="pri" hidden>Descargar PDF</button><button id="sent">Marcar como enviado</button><button id="pDel" class="del">Borrar pedido</button></div>
    <pre id="txt"></pre>
@@ -214,9 +216,9 @@ function renderSel(){
  if(cur)$('pSel').value=cur.id;
 }
 function renderHead(){
- const on=!!cur;['pCli','pOp','pFec','fOk','copy','sent','pDel'].forEach(i=>$(i).disabled=!on);
+ const on=!!cur;['pCli','pOp','pFec','pObs','fOk','copy','sent','pDel'].forEach(i=>$(i).disabled=!on);
  if(!cur)return;
- for(const [i,k] of [['pCli','cliente'],['pOp','operario'],['pFec','fecha']])if(document.activeElement!==$(i))$(i).value=cur[k]||'';
+ for(const [i,k] of [['pCli','cliente'],['pOp','operario'],['pFec','fecha'],['pObs','obs']])if(document.activeElement!==$(i))$(i).value=cur[k]||'';
  $('sent').textContent=cur.enviado?'Marcar como pendiente':'Marcar como enviado';
 }
 function renderOpts(){
@@ -244,7 +246,7 @@ function orderText(){
  let g='';
  L.forEach(l=>{if(l.vidrio!==g){g=l.vidrio;t+=`— ${g}\n`}const c=cutOf(l);t+=`  ${l.cant} ud  ${c.a} x ${c.h} mm${l.ubic?'  ('+l.ubic+')':''}\n`});
  const pz=L.reduce((s,l)=>s+l.cant,0),M=L.reduce((s,l)=>s+m2(l),0);
- return t+`\nTotal: ${pz} piezas · ${fmt(M)} m²\nMedidas de corte en mm (ancho x alto), descuentos ya aplicados.`;
+ return t+`\nTotal: ${pz} piezas · ${fmt(M)} m²\nMedidas de corte en mm (ancho x alto), descuentos ya aplicados.`+(cur.obs?.trim()?`\n\nOBSERVACIONES:\n${cur.obs.trim()}`:'');
 }
 function preview(){
  const an=+$('fAn').value||0,al=+$('fAl').value||0,d=cfg.descuentos[$('fDes').value]||{a:0,h:0};
@@ -285,6 +287,9 @@ $('pNew').onclick=()=>{
 };
 $('pSel').onchange=e=>setCur(e.target.value);
 for(const [i,k] of [['pCli','cliente'],['pOp','operario'],['pFec','fecha']])$(i).addEventListener('change',e=>{if(!cur)return;cur[k]=e.target.value;if(k==='operario')local.write('mv_op',e.target.value);persist();renderSel();renderList()});
+let obsT;
+$('pObs').addEventListener('input',e=>{if(!cur)return;cur.obs=e.target.value;$('txt').textContent=orderText();clearTimeout(obsT);obsT=setTimeout(persist,700)});
+$('pObs').addEventListener('change',e=>{if(!cur)return;clearTimeout(obsT);cur.obs=e.target.value;persist()});
 ['fAn','fAl','fDes'].forEach(i=>$(i).addEventListener('input',preview));
 $('f').addEventListener('submit',e=>{
  e.preventDefault();if(!cur)return;
@@ -372,6 +377,12 @@ async function buildPdf(J){
  const pz=Ls.reduce((s,l)=>s+l.cant,0),Mt=Ls.reduce((s,l)=>s+m2(l),0);
  doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text(L1('Total: '+pz+' piezas · '+fmt(Mt)+' m²'),M,y);y+=7;
  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(90);doc.text(L1('Medidas en mm (ancho × alto). Las medidas de corte ya llevan el descuento del perfil aplicado.'),M,y);
+ const obs=(cur.obs||'').trim();
+ if(obs){
+  y+=10;need(14);doc.setTextColor(0);doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Observaciones',M,y);y+=6;
+  doc.setFont('helvetica','normal');doc.setFontSize(10);
+  for(const ln of doc.splitTextToSize(L1(obs),R-M)){need(6);doc.text(ln,M,y);y+=5}
+ }
  const withF=Ls.filter(l=>(l.fotos||[]).length);
  if(withF.length){
   doc.addPage();y=22;doc.setTextColor(0);doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text('Fotos del hueco',M,y);y+=8;
