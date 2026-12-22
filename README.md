@@ -12,6 +12,7 @@ App web para que los operarios tomen las medidas de los huecos en obra, apliquen
   |---|---|
   | Junquillo desmontable 1,5 cm | 15 mm |
   | Junquillo desmontable 2 cm | 20 mm |
+  | Junquillo desmontable 3 cm | 18 mm |
   | Perfil U fijo 1,5 cm | 17 mm |
   | Perfil U fijo 2 cm | 22 mm |
   | Marco para espejo | 3 mm |
