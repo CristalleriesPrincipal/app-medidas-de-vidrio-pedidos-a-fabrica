@@ -22,6 +22,16 @@ create table if not exists public.ajustes (
   updated_at  timestamptz not null default now()
 );
 
+-- La hora de cada cambio la pone el servidor (la app la usa para sincronizar).
+create or replace function public.poner_updated_at() returns trigger
+language plpgsql as $$ begin new.updated_at = now(); return new; end $$;
+drop trigger if exists pedidos_updated_at on public.pedidos;
+create trigger pedidos_updated_at before insert or update on public.pedidos
+  for each row execute function public.poner_updated_at();
+drop trigger if exists ajustes_updated_at on public.ajustes;
+create trigger ajustes_updated_at before insert or update on public.ajustes
+  for each row execute function public.poner_updated_at();
+
 alter table public.pedidos enable row level security;
 alter table public.ajustes enable row level security;
 

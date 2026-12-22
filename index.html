@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Medidas de vidrio</title>
-<meta name="claude:search" content="App de obra para tomar medidas de huecos de vidrio, aplicar el descuento de cada perfil y obtener la medida de corte. Agrupa las medidas en pedidos por cliente u obra, guarda fotos y notas de cada hueco, observaciones del pedido, calcula piezas y metros cuadrados y genera el texto del pedido para copiar o un PDF para enviar a fábrica. Muestra un dibujo del vidrio con hueco y medida final, en blanco con acentos azul vidrio.">
+<meta name="claude:search" content="App de obra para tomar medidas de huecos de vidrio, aplicar el descuento de cada perfil y obtener la medida de corte. Agrupa las medidas en pedidos por cliente u obra, con filtros por operario y estado, guarda fotos y notas de cada hueco, observaciones del pedido, calcula piezas y metros cuadrados y genera el texto del pedido para copiar o un PDF para enviar a fábrica. Muestra un dibujo del vidrio con hueco y medida final, en blanco con acentos azul vidrio.">
 <meta name="theme-color" content="#2b8a97">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
@@ -70,6 +70,7 @@ section.cfg{background:var(--panel)}
 .lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
 .lb[hidden]{display:none}.lb img{max-width:100%;max-height:88%;border-radius:8px}
 .lb button{position:absolute;top:16px;right:16px;color:#fff;border-color:#fff;background:transparent}
+.login{background:var(--glassbg)}
 .empty{padding:24px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:10px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}.stack tr{border-bottom:1px solid var(--line)}.g3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(prefers-reduced-motion:no-preference){#draw rect{transition:all .2s}}
@@ -83,11 +84,26 @@ section.cfg{background:var(--panel)}
    <p class="sub">Mide el hueco, aplica el descuento del perfil y envía el pedido a fábrica. <span id="mode" class="pill">Conectando…</span></p>
   </div>
   <div class="row">
+   <div style="min-width:130px"><label for="fOpe">Operario</label><select id="fOpe"><option value="">Todos</option></select></div>
+   <div style="min-width:120px"><label for="fEst">Estado</label><select id="fEst"><option value="">Todos</option><option value="p">Pendientes</option><option value="e">Enviados</option></select></div>
    <div style="min-width:220px;flex:1"><label for="pSel">Pedido</label><select id="pSel"></select></div>
    <button id="pNew" class="pri">Nuevo pedido</button>
   </div>
  </div>
 </header>
+
+<section id="login" class="band login" hidden>
+ <div class="wrap">
+  <h2>Entrar con la cuenta de la empresa</h2>
+  <p class="note">Solo hace falta la primera vez en cada móvil. Mientras tanto puedes medir: los pedidos se enviarán a la oficina al entrar.</p>
+  <form id="lf" class="row">
+   <div style="flex:1;min-width:200px"><label for="lE">Correo</label><input id="lE" type="email" autocomplete="username" required></div>
+   <div style="flex:1;min-width:200px"><label for="lP">Contraseña</label><input id="lP" type="password" autocomplete="current-password" required></div>
+   <button class="pri" id="lB">Entrar</button>
+  </form>
+  <p id="lMsg" class="st" aria-live="polite"></p>
+ </div>
+</section>
 
 <main class="band">
  <div class="wrap">
@@ -144,6 +160,7 @@ section.cfg{background:var(--panel)}
   <p class="note">Uno por línea.</p>
   <textarea id="vList" rows="6"></textarea>
   <div class="row" style="margin-top:8px"><button id="cfgSave" class="pri">Guardar ajustes</button><span id="cfgSt" class="st"></span></div>
+  <div id="acct" class="row" style="margin-top:28px" hidden><span id="acctT" class="st"></span><button id="logout" class="sm">Cerrar sesión</button></div>
  </div>
 </section>
 
@@ -167,7 +184,8 @@ const idb={
 };
 const urls={};
 const furl=id=>SOLO?(urls[id]||''):'/_blob/'+id;
-async function getUrl(id){if(!SOLO)return '/_blob/'+id;if(!urls[id]){const b=await idb.get(id);if(b)urls[id]=URL.createObjectURL(b)}return urls[id]||''}
+async function getBlob(id){let b=await idb.get(id);if(!b&&store?.fetchFoto)b=await store.fetchFoto(id).catch(()=>null);return b}
+async function getUrl(id){if(!SOLO)return '/_blob/'+id;if(!urls[id]){const b=await getBlob(id);if(b)urls[id]=URL.createObjectURL(b)}return urls[id]||''}
 function hydrate(root){if(!SOLO)return;root.querySelectorAll('img[data-lb]').forEach(async im=>{if(!im.getAttribute('src')){const u=await getUrl(im.dataset.lb);if(u)im.src=u}})}
 const DEF={
  descuentos:[
@@ -204,6 +222,115 @@ function shared(db){return{
  saveCfg(c){return db.doc('config/ajustes').set(c)}
 }}
 
+/* ---------- nube (Supabase): pedidos compartidos con la oficina ---------- */
+const SUPA={url:'https://cemftffrqtoouwpfyink.supabase.co',key:'sb_publishable_V8Yrja4x8MMzEvUasBo7Ig_0HCtVV0V'};
+function cloudStore(){
+ const L=local,cp=o=>JSON.parse(JSON.stringify(o));
+ let auth=L.read('mv_auth',null),list=L.read('mv_pedidos',[]),dirty=new Set(L.read('mv_dirty',[])),borr=L.read('mv_borr',[]),up=new Set(L.read('mv_up',[]));
+ let since=L.read('mv_since','1970-01-01T00:00:00Z'),cbP=null,cbC=null,timer=null,busy=false,again=false,lastOk=0;
+ const keep=()=>{L.write('mv_pedidos',list);L.write('mv_dirty',[...dirty]);L.write('mv_borr',borr);L.write('mv_up',[...up]);L.write('mv_since',since)};
+ const pend=()=>dirty.size+borr.length;
+ function status(t){$('mode').textContent=t}
+ function showStatus(){
+  if(!auth){status(pend()?`${pend()} pedido(s) sin enviar · entra con la cuenta de la empresa`:'Sin conectar con la oficina');return}
+  if(pend())status(navigator.onLine?`Enviando ${pend()} pedido(s)…`:`${pend()} pedido(s) se enviarán al tener cobertura`);
+  else status(lastOk?'Sincronizado con la oficina · '+new Date(lastOk).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):'Conectando con la oficina…');
+ }
+ function ui(){$('login').hidden=!!auth;$('acct').hidden=!auth;$('acctT').textContent=auth?'Cuenta: '+(auth.email||''):'';showStatus()}
+ async function token(body,grant){
+  const r=await fetch(SUPA.url+'/auth/v1/token?grant_type='+grant,{method:'POST',headers:{apikey:SUPA.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(j.error_description||j.msg||'auth');e.status=r.status;e.code=j.error_code||j.error;throw e}
+  auth={access_token:j.access_token,refresh_token:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,email:j.user?.email||auth?.email||''};
+  L.write('mv_auth',auth);return auth;
+ }
+ async function ensure(){
+  if(!auth)throw new Error('noauth');
+  if(Date.now()>auth.exp-60000){
+   try{await token({refresh_token:auth.refresh_token},'refresh_token')}
+   catch(e){if(e.status>=400&&e.status<500){auth=null;L.write('mv_auth',null);ui()}throw e}
+  }
+ }
+ async function api(path,opt={}){
+  await ensure();
+  const go=()=>fetch(SUPA.url+path,{...opt,headers:{apikey:SUPA.key,Authorization:'Bearer '+auth.access_token,...(opt.headers||{})}});
+  let r=await go();
+  if(r.status===401){auth.exp=0;await ensure();r=await go()}
+  return r;
+ }
+ const row=(p,b)=>({id:p.id,data:p,operario:(p.operario||'').trim()||null,cliente:p.cliente||null,fecha:p.fecha||null,enviado:!!p.enviado,borrado:!!b});
+ async function pushFoto(id){
+  const b=await idb.get(id);if(!b){up.add(id);return}
+  const r=await api('/storage/v1/object/fotos/'+encodeURIComponent(id)+'.jpg',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:b});
+  if(r.ok){up.add(id);return}
+  const t=await r.text();if(r.status===409||/Duplicate|already exists/i.test(t)){up.add(id);return}
+  throw new Error('foto '+r.status);
+ }
+ async function upsert(table,rows){
+  if(!rows.length)return;
+  const r=await api('/rest/v1/'+table+'?on_conflict=id',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows)});
+  if(!r.ok)throw new Error(table+' '+r.status+' '+await r.text());
+ }
+ async function sync(){
+  if(!auth||!navigator.onLine){showStatus();return}
+  if(busy){again=true;return}
+  busy=true;showStatus();
+  try{
+   if(L.read('mv_cfgdirty',false)){const c=L.read('mv_cfg',null);if(c)await upsert('ajustes',[{id:'general',data:c}]);L.write('mv_cfgdirty',false)}
+   if(borr.length){const b=borr.slice();await upsert('pedidos',b.map(p=>row(p,true)));borr=borr.filter(x=>!b.includes(x));keep()}
+   const snap=[...dirty].map(id=>list.find(p=>p.id===id)).filter(Boolean);
+   for(const p of snap)for(const l of p.lineas||[])for(const f of l.fotos||[])if(!up.has(f)){await pushFoto(f);keep()}
+   if(snap.length){const ver=new Map(snap.map(p=>[p.id,p.upd]));await upsert('pedidos',snap.map(p=>row(p,false)));for(const [id,u] of ver){const p=list.find(x=>x.id===id);if(!p||p.upd===u)dirty.delete(id)}}
+   for(const id of [...dirty])if(!list.some(p=>p.id===id))dirty.delete(id);
+   keep();
+   let changed=false;
+   const r=await api('/rest/v1/pedidos?select=id,data,borrado,updated_at&updated_at=gte.'+encodeURIComponent(since)+'&order=updated_at.asc&limit=1000');
+   if(!r.ok)throw new Error('pull '+r.status);
+   for(const x of await r.json()){
+    if(x.updated_at>since)since=x.updated_at;
+    const i=list.findIndex(p=>p.id===x.id);
+    if(x.borrado){if(i>=0&&!dirty.has(x.id)){list.splice(i,1);changed=true}continue}
+    const rp=x.data;if(!rp||!rp.id)continue;
+    if(i<0){list.push(rp);changed=true}
+    else if(!(dirty.has(x.id)&&(list[i].upd||0)>(rp.upd||0))&&JSON.stringify(list[i])!==JSON.stringify(rp)){list[i]=rp;changed=true}
+   }
+   keep();
+   if(changed&&cbP)cbP(list.map(cp));
+   if(!L.read('mv_cfgdirty',false)){
+    const rc=await api('/rest/v1/ajustes?id=eq.general&select=data,updated_at');
+    if(rc.ok){const [c]=await rc.json();if(c&&c.updated_at!==L.read('mv_cfgat','')){L.write('mv_cfgat',c.updated_at);L.write('mv_cfg',c.data);cbC&&cbC(c.data)}}
+   }
+   lastOk=Date.now();
+  }catch(e){console.warn('sync',e)}
+  finally{busy=false;showStatus();if(again){again=false;schedule()}}
+ }
+ function schedule(){clearTimeout(timer);timer=setTimeout(sync,1200)}
+ setInterval(sync,30000);
+ addEventListener('online',sync);addEventListener('offline',showStatus);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+ $('lf').addEventListener('submit',async e=>{
+  e.preventDefault();$('lB').disabled=true;$('lMsg').textContent='Entrando…';
+  try{await token({email:$('lE').value.trim(),password:$('lP').value},'password');$('lP').value='';$('lMsg').textContent='';ui();toast('Conectado con la oficina');sync()}
+  catch(err){$('lMsg').textContent=!navigator.onLine?'Sin conexión: inténtalo cuando tengas cobertura.':err.status===400?'Correo o contraseña incorrectos.':'No se pudo entrar. Inténtalo de nuevo.'}
+  finally{$('lB').disabled=false}
+ });
+ $('logout').onclick=()=>{
+  if(pend()){toast('Hay pedidos sin enviar: espera a tener cobertura');return}
+  if($('logout').dataset.c!=='1'){$('logout').dataset.c='1';$('logout').textContent='Pulsa otra vez para salir';setTimeout(()=>{$('logout').dataset.c='';$('logout').textContent='Cerrar sesión'},3000);return}
+  $('logout').dataset.c='';$('logout').textContent='Cerrar sesión';auth=null;L.write('mv_auth',null);ui();
+ };
+ ui();
+ return{
+  kind:'cloud',
+  watchPedidos(cb){cbP=cb;cb(list.map(cp));sync()},
+  savePedido(p){const c=cp(p),i=list.findIndex(x=>x.id===p.id);if(i>=0)list[i]=c;else list.push(c);borr=borr.filter(x=>x.id!==p.id);dirty.add(p.id);keep();showStatus();schedule();return Promise.resolve()},
+  delPedido(id){const p=list.find(x=>x.id===id);list=list.filter(x=>x.id!==id);dirty.delete(id);if(p)borr.push(p);keep();showStatus();schedule();return Promise.resolve()},
+  watchCfg(cb){cbC=cb;const c=L.read('mv_cfg',null);if(c)cb(c)},
+  saveCfg(c){L.write('mv_cfg',c);L.write('mv_cfgdirty',true);schedule();return Promise.resolve()},
+  async fetchFoto(id){if(!auth||!navigator.onLine)return null;const r=await api('/storage/v1/object/authenticated/fotos/'+encodeURIComponent(id)+'.jpg');if(!r.ok)return null;const b=await r.blob();await idb.put(id,b);return b}
+ };
+}
+
 /* ---------- utilidades ---------- */
 function toast(t,undo){$('toastT').textContent=t;$('toastB').hidden=!undo;$('toast').style.display='flex';clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').style.display='none',undo?6000:2500)}
 const cutOf=l=>({a:Math.max(0,l.ancho-l.dA),h:Math.max(0,l.alto-l.dH)});
@@ -213,8 +340,13 @@ function persist(){if(!cur)return;cur.upd=Date.now();store.savePedido(cur).catch
 
 /* ---------- render ---------- */
 function renderSel(){
- const s=[...pedidos].sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||b.upd-a.upd);
- $('pSel').innerHTML=s.length?s.map(p=>`<option value="${esc(p.id)}">${esc(p.cliente||'Sin nombre')} · ${esc(p.fecha)}${p.enviado?' · enviado':''}</option>`).join(''):'<option>Sin pedidos</option>';
+ const ops=[...new Set(pedidos.map(p=>(p.operario||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+ const fo=('want' in $('fOpe').dataset)?$('fOpe').dataset.want:$('fOpe').value;if(ops.length)delete $('fOpe').dataset.want;
+ $('fOpe').innerHTML='<option value="">Todos</option>'+ops.map(o=>`<option>${esc(o)}</option>`).join('');
+ $('fOpe').value=ops.includes(fo)?fo:'';
+ const F={o:$('fOpe').value,e:$('fEst').value};
+ const s=[...pedidos].filter(p=>p===cur||((!F.o||(p.operario||'').trim()===F.o)&&(!F.e||(F.e==='e')===!!p.enviado))).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||b.upd-a.upd);
+ $('pSel').innerHTML=s.length?s.map(p=>`<option value="${esc(p.id)}">${esc(p.cliente||'Sin nombre')} · ${esc(p.fecha)}${p.operario?' · '+esc(p.operario):''}${p.enviado?' · enviado':''}</option>`).join(''):'<option>Sin pedidos</option>';
  if(cur)$('pSel').value=cur.id;
 }
 function renderHead(){
@@ -273,8 +405,8 @@ function draw(an,al,ca,ch,ghost){
  <text x="${W/2}" y="${gy+gh/2}" text-anchor="middle" font-size="18" font-weight="800" fill="var(--glass)">${ghost?'vidrio':ca+' × '+ch}</text>
  <text x="${W/2}" y="${gy+gh/2+20}" text-anchor="middle" font-size="12" fill="var(--glass)">${ghost?'introduce medidas':'corte'}</text>`;
 }
-function renderCfg(){
- if(document.activeElement?.closest?.('.cfg'))return;
+function renderCfg(force){
+ if(!force&&document.activeElement?.closest?.('.cfg'))return;
  $('dList').innerHTML=cfg.descuentos.map((d,i)=>`<div class="dl"><input aria-label="Perfil" data-i="${i}" data-k="n" value="${esc(d.n)}"><input aria-label="Descuento ancho" type="number" inputmode="numeric" data-i="${i}" data-k="a" value="${+d.a}"><input aria-label="Descuento alto" type="number" inputmode="numeric" data-i="${i}" data-k="h" value="${+d.h}"><button class="sm del" data-dd="${i}">Quitar</button></div>`).join('');
  $('vList').value=cfg.vidrios.join('\n');
 }
@@ -288,6 +420,7 @@ $('pNew').onclick=()=>{
  pedidos.push(p);cur=p;persist();resetForm();renderAll();$('pCli').focus();
 };
 $('pSel').onchange=e=>setCur(e.target.value);
+$('fOpe').onchange=$('fEst').onchange=()=>{local.write('mv_filt',{o:$('fOpe').value,e:$('fEst').value});cur=null;renderSel();const f=$('pSel').options[0]?.value;if(f&&pedidos.some(p=>p.id===f))setCur(f);else renderAll()};
 for(const [i,k] of [['pCli','cliente'],['pOp','operario'],['pFec','fecha']])$(i).addEventListener('change',e=>{if(!cur)return;cur[k]=e.target.value;if(k==='operario')local.write('mv_op',e.target.value);persist();renderSel();renderList()});
 let obsT;
 $('pObs').addEventListener('input',e=>{if(!cur)return;cur.obs=e.target.value;$('txt').textContent=orderText();clearTimeout(obsT);obsT=setTimeout(persist,700)});
@@ -335,7 +468,7 @@ $('pDel').onclick=()=>{
 };
 $('dList').addEventListener('input',e=>{const t=e.target,i=t.dataset.i;if(i==null)return;cfg.descuentos[i][t.dataset.k]=t.dataset.k==='n'?t.value:Math.round(+t.value||0);$('cfgSt').textContent='Cambios sin guardar'});
 $('dList').addEventListener('click',e=>{const b=e.target.closest('[data-dd]');if(!b)return;cfg.descuentos.splice(+b.dataset.dd,1);$('cfgSt').textContent='Cambios sin guardar';document.activeElement.blur();renderCfg();renderOpts();preview()});
-$('dAdd').onclick=()=>{cfg.descuentos.push({n:'Nuevo perfil',a:0,h:0});$('cfgSt').textContent='Cambios sin guardar';renderCfg();const ins=$('dList').querySelectorAll('input[data-k=n]');ins[ins.length-1].focus();ins[ins.length-1].select()};
+$('dAdd').onclick=()=>{cfg.descuentos.push({n:'Nuevo perfil',a:0,h:0});$('cfgSt').textContent='Cambios sin guardar';renderCfg(true);renderOpts();const ins=$('dList').querySelectorAll('input[data-k=n]');ins[ins.length-1].focus();ins[ins.length-1].select()};
 $('vList').addEventListener('input',()=>$('cfgSt').textContent='Cambios sin guardar');
 $('cfgSave').onclick=()=>{
  cfg.vidrios=$('vList').value.split('\n').map(s=>s.trim()).filter(Boolean);
@@ -463,7 +596,7 @@ $('fFile').onchange=async e=>{
   finally{uploading--;renderFotos()}
  }
 };
-function imgData(id){return (SOLO?idb.get(id):fetch('/_blob/'+id).then(r=>r.ok?r.blob():null)).then(b=>b&&new Promise(ok=>{
+function imgData(id){return (SOLO?getBlob(id):fetch('/_blob/'+id).then(r=>r.ok?r.blob():null)).then(b=>b&&new Promise(ok=>{
  const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>ok({d:fr.result,w:im.naturalWidth,h:im.naturalHeight});im.onerror=()=>ok(null);im.src=fr.result};fr.onerror=()=>ok(null);fr.readAsDataURL(b)
 })).catch(()=>null)}
 window.claude?.use?.('assets')?.then(a=>{assets=a;$('fPhB').hidden=!a;if(!a)$('fPhN').textContent='No tienes permiso para subir fotos en esta app.'}).catch(()=>{});
@@ -484,7 +617,7 @@ if(SOLO){
 /* ---------- arranque ---------- */
 function start(s){
  store=s;
- $('mode').textContent=s.kind==='shared'?'Pedidos compartidos con el equipo':SOLO?'Guardado en este móvil':'Guardado solo en este dispositivo';
+ if(s.kind!=='cloud')$('mode').textContent=s.kind==='shared'?'Pedidos compartidos con el equipo':'Guardado solo en este dispositivo';
  s.watchCfg(c=>{if(c&&Array.isArray(c.descuentos)&&Array.isArray(c.vidrios)){cfg={descuentos:c.descuentos.map(d=>({...d})),vidrios:[...c.vidrios]};renderCfg();renderOpts();preview()}});
  s.watchPedidos(list=>{
   const keep=cur?.id;
@@ -496,9 +629,10 @@ function start(s){
 }
 renderOpts();renderCfg();renderAll();
 let started=false;
-const fallback=setTimeout(()=>{if(!started){started=true;start(local)}},SOLO?0:10000);
+{const f=local.read('mv_filt',null);if(f){$('fEst').value=f.e||'';$('fOpe').dataset.want=f.o||''}}
+const fallback=setTimeout(()=>{if(!started){started=true;start(SOLO?cloudStore():local)}},SOLO?0:10000);
 (window.claude?.use?window.claude.use('db'):Promise.resolve(null)).then(db=>{
- if(started)return;started=true;clearTimeout(fallback);start(db?shared(db):local);
+ if(started)return;started=true;clearTimeout(fallback);start(db?shared(db):SOLO?cloudStore():local);
 }).catch(()=>{if(!started){started=true;clearTimeout(fallback);start(local)}});
 }
 </script>

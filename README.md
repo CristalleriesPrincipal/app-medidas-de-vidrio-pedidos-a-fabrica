@@ -28,16 +28,24 @@ App web para que los operarios tomen las medidas de los huecos en obra, apliquen
 - `sw.js`: guarda la app en el móvil para que funcione sin cobertura.
 - `vendor/jspdf.umd.min.js`: librería jsPDF 2.5.1 (licencia MIT, en `vendor/jspdf-LICENSE`) para crear el PDF sin conexión.
 
-## Dos formas de funcionar (mismo archivo)
+## Cómo funciona
 
-**Como app independiente** (publicada en una web propia, por ejemplo GitHub Pages):
-- No hace falta cuenta de Claude ni de nada.
-- Pedidos, ajustes y fotos se guardan en el propio móvil (localStorage e IndexedDB).
-- Funciona sin cobertura una vez abierta la primera vez.
+**Como app independiente** (https://cristalleriesprincipal.github.io/app-medidas-de-vidrio-pedidos-a-fabrica/):
+- Cada móvil entra una sola vez con la **cuenta de la empresa** (creada en Supabase). No hace falta cuenta de Claude.
+- Se puede medir antes de entrar y sin cobertura: pedidos, ajustes y fotos se guardan primero en el móvil (localStorage e IndexedDB) y se envían a la oficina en cuanto hay conexión.
+- La app sincroniza al guardar, al recuperar la cobertura, al volver a abrirla y cada 30 segundos.
+- En el despacho se abre la misma dirección: se ven los pedidos de todos los operarios, con filtros por operario y por estado (pendiente/enviado).
+- Los descuentos y tipos de vidrio se guardan en la nube y llegan a todos los móviles.
 - **Enviar por WhatsApp** manda el texto del pedido, y **Enviar PDF** abre el menú de compartir del móvil con el PDF y las fotos.
-- Cada móvil tiene sus propios pedidos: no se ven entre operarios ni en la oficina.
 
 **Dentro de Claude** (artefacto): usa los servicios de Claude para compartir pedidos entre el equipo, guardar fotos y descargar el PDF.
+
+## Base de datos (Supabase)
+
+- Proyecto: `cemftffrqtoouwpfyink`. La dirección y la clave pública (`sb_publishable_...`) están en `index.html` (constante `SUPA`). Esa clave está pensada para ir en la app; los datos los protegen los permisos.
+- `supabase/setup.sql` crea las tablas `pedidos` y `ajustes`, la carpeta privada `fotos` y los permisos: solo usuarios con sesión iniciada pueden leer o escribir, y nadie borra filas (un pedido borrado se marca con `borrado`).
+- En Supabase hay que tener **desactivado el registro de usuarios nuevos** (Authentication → Sign In / Providers → Allow new users to sign up), para que solo entre la cuenta de la empresa.
+- Nunca pongas en este repositorio la clave `service_role` / `sb_secret_...` ni contraseñas.
 
 ## Instalar en el móvil
 
