@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Medidas de vidrio</title>
 <meta name="claude:search" content="App de obra para tomar medidas de huecos de vidrio, aplicar el descuento de cada perfil y obtener la medida de corte. Agrupa las medidas en pedidos por cliente u obra, guarda fotos de cada hueco, calcula piezas y metros cuadrados y genera el texto del pedido para copiar o un PDF para enviar a fábrica. Muestra un dibujo del vidrio con hueco y medida final, en blanco con acentos azul vidrio.">
+<meta name="theme-color" content="#2b8a97">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Medidas">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -117,9 +123,9 @@ section.cfg{background:var(--panel)}
    <div id="list"></div>
    <div class="tot" id="tot"></div>
    <h2 style="margin-top:24px">Texto para fábrica</h2>
-   <div class="row"><button id="copy" class="pri">Copiar pedido</button><button id="pdf" class="pri" hidden>Descargar PDF</button><button id="sent">Marcar como enviado</button><button id="pDel" class="del">Borrar pedido</button></div>
+   <div class="row"><button id="wa" class="pri" hidden>Enviar por WhatsApp</button><button id="copy" class="pri">Copiar pedido</button><button id="pdf" class="pri" hidden>Descargar PDF</button><button id="sent">Marcar como enviado</button><button id="pDel" class="del">Borrar pedido</button></div>
    <pre id="txt"></pre>
-   <p class="note">Pega el texto en WhatsApp o en el correo, o descarga el PDF para adjuntarlo. Las medidas de corte ya llevan el descuento aplicado.</p>
+   <p class="note">Envía el texto por WhatsApp o correo, o el PDF con las fotos. Las medidas de corte ya llevan el descuento aplicado.</p>
   </div>
  </div>
 </main>
@@ -147,6 +153,19 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+/* Sin Claude (app independiente): todo se guarda en el propio móvil */
+const SOLO=!window.claude;
+const idb={
+ db:null,
+ open(){return this.db||(this.db=new Promise((ok,ko)=>{const r=indexedDB.open('medidas-vidrio',1);r.onupgradeneeded=()=>r.result.createObjectStore('fotos');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}))},
+ async tx(mode,fn){const d=await this.open();return new Promise((ok,ko)=>{const t=d.transaction('fotos',mode),q=fn(t.objectStore('fotos'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>ko(t.error)})},
+ get(id){return this.tx('readonly',s=>s.get(id)).catch(()=>null)},
+ put(id,b){return this.tx('readwrite',s=>s.put(b,id))}
+};
+const urls={};
+const furl=id=>SOLO?(urls[id]||''):'/_blob/'+id;
+async function getUrl(id){if(!SOLO)return '/_blob/'+id;if(!urls[id]){const b=await idb.get(id);if(b)urls[id]=URL.createObjectURL(b)}return urls[id]||''}
+function hydrate(root){if(!SOLO)return;root.querySelectorAll('img[data-lb]').forEach(async im=>{if(!im.getAttribute('src')){const u=await getUrl(im.dataset.lb);if(u)im.src=u}})}
 const DEF={
  descuentos:[
   {n:'Junquillo desmontable 1,5 cm',a:15,h:15},
@@ -211,8 +230,9 @@ function renderList(){
  const L=cur?.lineas||[];
  if(!cur){$('list').innerHTML='<div class="empty">Crea un pedido para empezar a medir.</div>';$('tot').innerHTML='';$('txt').textContent='';return}
  $('list').innerHTML=L.length?`<table class="stack"><thead><tr><th>Ubicación</th><th>Vidrio</th><th>Hueco</th><th>Corte</th><th>Ud</th><th>Fotos</th><th></th></tr></thead><tbody>${
-  L.map(l=>{const c=cutOf(l);return `<tr data-id="${esc(l.id)}" class="${l.id===editId?'sel':''}"><td>${esc(l.ubic||'—')}</td><td>${esc(l.vidrio)}</td><td class="n">${l.ancho} × ${l.alto}</td><td class="n"><b>${c.a} × ${c.h}</b></td><td class="n">${l.cant}</td><td>${(l.fotos||[]).length?`<span class="th">${l.fotos.map(id=>`<img src="/_blob/${esc(id)}" alt="Foto" data-lb="${esc(id)}" loading="lazy">`).join('')}</span>`:''}</td><td><button class="sm del" data-del="${esc(l.id)}" aria-label="Borrar medida">Borrar</button></td></tr>`}).join('')
+  L.map(l=>{const c=cutOf(l);return `<tr data-id="${esc(l.id)}" class="${l.id===editId?'sel':''}"><td>${esc(l.ubic||'—')}</td><td>${esc(l.vidrio)}</td><td class="n">${l.ancho} × ${l.alto}</td><td class="n"><b>${c.a} × ${c.h}</b></td><td class="n">${l.cant}</td><td>${(l.fotos||[]).length?`<span class="th">${l.fotos.map(id=>`<img src="${esc(furl(id))}" alt="Foto" data-lb="${esc(id)}" loading="lazy">`).join('')}</span>`:''}</td><td><button class="sm del" data-del="${esc(l.id)}" aria-label="Borrar medida">Borrar</button></td></tr>`}).join('')
  }</tbody></table>`:'<div class="empty">Aún no hay medidas en este pedido.</div>';
+ hydrate($('list'));
  const pz=L.reduce((s,l)=>s+l.cant,0),M=L.reduce((s,l)=>s+m2(l),0);
  $('tot').innerHTML=`<div><b>${L.length}</b><span>medidas</span></div><div><b>${pz}</b><span>piezas</span></div><div><b>${fmt(M)}</b><span>m² de vidrio</span></div>`;
  $('txt').textContent=orderText();
@@ -321,7 +341,7 @@ $('cfgSave').onclick=()=>{
 let dl=null;
 function loadPdfLib(){
  if(window.jspdf)return Promise.resolve(window.jspdf);
- return loadPdfLib.p||(loadPdfLib.p=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=()=>ok(window.jspdf);sc.onerror=()=>{loadPdfLib.p=null;ko()};document.head.appendChild(sc)}));
+ return loadPdfLib.p||(loadPdfLib.p=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src=SOLO?'vendor/jspdf.umd.min.js':'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=()=>ok(window.jspdf);sc.onerror=()=>{loadPdfLib.p=null;ko()};document.head.appendChild(sc)}));
 }
 const L1=t=>String(t??'').replace(/[−–—]/g,'-').replace(/[^\u0000-ÿ]/g,'?');
 const fdate=d=>d?d.split('-').reverse().join('/'):'-';
@@ -371,28 +391,41 @@ async function buildPdf(J){
  const P=doc.getNumberOfPages();for(let i=1;i<=P;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(120);doc.text(L1('Página '+i+' de '+P),R,290,{align:'right'})}
  return doc.output('arraybuffer');
 }
+const pdfLabel=()=>SOLO?'Enviar PDF':'Descargar PDF';
+let pendingPdf=null;
+async function sharePdf(file){
+ if(navigator.canShare?.({files:[file]})){
+  try{await navigator.share({files:[file],title:file.name});return true}
+  catch(e){if(e.name==='AbortError')return true;if(e.name==='NotAllowedError'){pendingPdf=file;$('pdf').textContent='Pulsa para enviar el PDF';return true}}
+ }
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('PDF descargado');return true;
+}
 $('pdf').onclick=async()=>{
+ if(pendingPdf){const f=pendingPdf;pendingPdf=null;$('pdf').textContent=pdfLabel();await sharePdf(f);return}
  if(!cur||!dl)return;
  if(!cur.lineas.length){toast('El pedido no tiene medidas');return}
  const b=$('pdf');b.disabled=true;b.textContent='Generando…';
  try{
   const J=await loadPdfLib();
   const name=('Pedido '+(cur.cliente||'vidrio')+' '+cur.fecha).replace(/[\\/:*?"<>|]+/g,'-').trim()+'.pdf';
-  await dl.save({filename:name,data:await buildPdf(J)});toast('PDF guardado');
+  const data=await buildPdf(J);
+  if(SOLO){b.disabled=false;b.textContent=pdfLabel();await sharePdf(new File([data],name,{type:'application/pdf'}));return}
+  await dl.save({filename:name,data});toast('PDF guardado');
  }catch(e){
   const c=e?.code;
   if(c==='declined'){}else if(c==='rate_limited')toast('Espera un momento y vuelve a intentarlo');
   else if(c==='host_unavailable')toast('Esta app no puede guardar archivos aquí: ábrela en el navegador');
   else toast(e&&e.code?'No se pudo guardar el PDF':'No se pudo generar el PDF (¿sin conexión?)');
- }finally{b.disabled=false;b.textContent='Descargar PDF'}
+ }finally{b.disabled=false;if(!pendingPdf)b.textContent=pdfLabel()}
 };
 
 /* ---------- fotos ---------- */
 let assets=null,fFotos=[],uploading=0;
 function renderFotos(){
- $('fPh').innerHTML=fFotos.map((id,i)=>`<figure><img src="/_blob/${esc(id)}" alt="Foto ${i+1}" data-lb="${esc(id)}"><button type="button" class="x" data-rm="${i}" aria-label="Quitar foto">×</button></figure>`).join('')+(uploading?'<figure class="up">Subiendo…</figure>':'');
+ $('fPh').innerHTML=fFotos.map((id,i)=>`<figure><img src="${esc(furl(id))}" alt="Foto ${i+1}" data-lb="${esc(id)}"><button type="button" class="x" data-rm="${i}" aria-label="Quitar foto">×</button></figure>`).join('')+(uploading?'<figure class="up">Subiendo…</figure>':'');
+ hydrate($('fPh'));
 }
-function openLb(id){$('lbImg').src='/_blob/'+id;$('lb').hidden=false;$('lbX').focus()}
+async function openLb(id){$('lbImg').src=await getUrl(id);$('lb').hidden=false;$('lbX').focus()}
 $('lbX').onclick=$('lb').onclick=e=>{if(e.target.id!=='lbImg')$('lb').hidden=true};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('lb').hidden=true});
 $('fPh').addEventListener('click',e=>{
@@ -414,16 +447,28 @@ $('fFile').onchange=async e=>{
   finally{uploading--;renderFotos()}
  }
 };
-function imgData(id){return fetch('/_blob/'+id).then(r=>r.ok?r.blob():null).then(b=>b&&new Promise(ok=>{
+function imgData(id){return (SOLO?idb.get(id):fetch('/_blob/'+id).then(r=>r.ok?r.blob():null)).then(b=>b&&new Promise(ok=>{
  const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>ok({d:fr.result,w:im.naturalWidth,h:im.naturalHeight});im.onerror=()=>ok(null);im.src=fr.result};fr.onerror=()=>ok(null);fr.readAsDataURL(b)
 })).catch(()=>null)}
 window.claude?.use?.('assets')?.then(a=>{assets=a;$('fPhB').hidden=!a;if(!a)$('fPhN').textContent='No tienes permiso para subir fotos en esta app.'}).catch(()=>{});
 window.claude?.use?.('downloads')?.then(d=>{dl=d;$('pdf').hidden=!d}).catch(()=>{});
+if(SOLO){
+ assets={upload:async b=>{const id='f'+uid();await idb.put(id,b);return{id}}};
+ dl={};$('pdf').hidden=false;$('pdf').textContent=pdfLabel();$('fPhB').hidden=false;$('wa').hidden=false;
+ $('wa').onclick=async()=>{
+  if(!cur)return;const t=orderText();
+  if(navigator.share){try{await navigator.share({text:t});return}catch(e){if(e.name==='AbortError')return}}
+  window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');
+ };
+ loadPdfLib().catch(()=>{});
+ navigator.storage?.persist?.().catch(()=>{});
+ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
 
 /* ---------- arranque ---------- */
 function start(s){
  store=s;
- $('mode').textContent=s.kind==='shared'?'Pedidos compartidos con el equipo':'Guardado solo en este dispositivo';
+ $('mode').textContent=s.kind==='shared'?'Pedidos compartidos con el equipo':SOLO?'Guardado en este móvil':'Guardado solo en este dispositivo';
  s.watchCfg(c=>{if(c&&Array.isArray(c.descuentos)&&Array.isArray(c.vidrios)){cfg={descuentos:c.descuentos.map(d=>({...d})),vidrios:[...c.vidrios]};renderCfg();renderOpts();preview()}});
  s.watchPedidos(list=>{
   const keep=cur?.id;
@@ -435,7 +480,7 @@ function start(s){
 }
 renderOpts();renderCfg();renderAll();
 let started=false;
-const fallback=setTimeout(()=>{if(!started){started=true;start(local)}},10000);
+const fallback=setTimeout(()=>{if(!started){started=true;start(local)}},SOLO?0:10000);
 (window.claude?.use?window.claude.use('db'):Promise.resolve(null)).then(db=>{
  if(started)return;started=true;clearTimeout(fallback);start(db?shared(db):local);
 }).catch(()=>{if(!started){started=true;clearTimeout(fallback);start(local)}});
