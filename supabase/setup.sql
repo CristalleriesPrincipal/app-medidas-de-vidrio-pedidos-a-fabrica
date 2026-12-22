@@ -32,6 +32,11 @@ drop trigger if exists ajustes_updated_at on public.ajustes;
 create trigger ajustes_updated_at before insert or update on public.ajustes
   for each row execute function public.poner_updated_at();
 
+-- Permisos de tabla para la cuenta de la empresa (los proyectos nuevos no los dan por defecto).
+grant usage on schema public to authenticated;
+grant select, insert, update on public.pedidos to authenticated;
+grant select, insert, update on public.ajustes to authenticated;
+
 alter table public.pedidos enable row level security;
 alter table public.ajustes enable row level security;
 
