@@ -1,6 +1,6 @@
 // Guarda la app en el móvil para que funcione sin cobertura.
 // Sube VERSION cada vez que cambie index.html para que los móviles se actualicen antes.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE = 'medidas-vidrio-' + VERSION;
 const SHELL = ['./', 'index.html', 'manifest.json', 'vendor/jspdf.umd.min.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
